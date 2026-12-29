@@ -42,7 +42,7 @@ await fastify.register(import('fastify-405'), {
   allow: ['GET', 'HEAD']
 })
 
-// This route will reply 405 on POST, HEAD, OPTIONS, PUT..
+// This route will reply 405 on POST, OPTIONS, PUT, etc.
 fastify.get('/foo', (req, reply) => {
   reply.send({ hello: 'world' })
 })
@@ -77,6 +77,32 @@ await fastify.register(require('fastify-405'), {
 })
 ```
 
+
+### Different methods for different paths
+
+Register the plugin once per group of paths, before declaring the routes.
+Use non-overlapping regular expressions so that only one registration
+adds 405 handlers for each path.
+
+```js
+const fastify405 = require('fastify-405')
+
+await fastify.register(fastify405, {
+  regexp: /^\/drafts\//,
+  allow: ['GET', 'HEAD', 'PUT']
+})
+await fastify.register(fastify405, {
+  regexp: /^\/posts\//,
+  allow: ['GET', 'HEAD']
+})
+
+fastify.get('/drafts/:id', getDraft)
+fastify.put('/drafts/:id', updateDraft)
+fastify.get('/posts/:id', getPost)
+```
+
+`PUT /drafts/1` calls `updateDraft`. `PUT /posts/1` returns 405 with
+`Allow: GET, HEAD`. Paths outside both groups keep Fastify's default behavior.
 
 ## License
 

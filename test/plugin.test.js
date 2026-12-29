@@ -92,6 +92,28 @@ test('Should avoid 405 routes for some URL', async t => {
   await inject.call(app, t, 'PUT', 405, '/route42/hello')
 })
 
+test('Should use a separate allow list for each path pattern', async t => {
+  const app = Fastify()
+  await app.register(fastify405, { regexp: /^\/drafts\//, allow: ['GET', 'HEAD', 'PUT'] })
+  await app.register(fastify405, { regexp: /^\/posts\//, allow: ['GET', 'HEAD'] })
+
+  app.get('/drafts/:id', handler)
+  app.put('/drafts/:id', handler)
+  app.get('/posts/:id', handler)
+  app.get('/other', handler)
+
+  await inject.call(app, t, 'PUT', 200, '/drafts/1')
+  await inject.call(app, t, 'PUT', 404, '/other')
+
+  const post = await app.inject({ method: 'PUT', url: '/posts/1' })
+  t.assert.strictEqual(post.statusCode, 405)
+  t.assert.strictEqual(post.headers.allow, 'GET, HEAD')
+
+  const draft = await app.inject({ method: 'DELETE', url: '/drafts/1' })
+  t.assert.strictEqual(draft.statusCode, 405)
+  t.assert.strictEqual(draft.headers.allow, 'GET, HEAD, PUT')
+})
+
 test('Should avoid 405 routes for URL registered before', async t => {
   const app = Fastify({ exposeHeadRoutes: false })
 
